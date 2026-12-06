@@ -41,6 +41,37 @@ def saveconfig():
     return config
 
 
+def mod_input_set_attribute(mod, socket, attribute_name):
+    """Sets a Geometry Nodes modifier input to read from a named attribute.
+
+    Blender 4.2 stores modifier inputs as IDProperties (mod["Socket_N"],
+    with companion mod["Socket_N_use_attribute"]/["Socket_N_attribute_name"]
+    keys); later versions replaced that with a mod.properties.inputs.Socket_N
+    struct and dropped IDProperty support on NodesModifier entirely, so
+    neither form works everywhere and both must be supported.
+    """
+    if hasattr(mod, 'properties'):
+        inp = getattr(mod.properties.inputs, socket)
+        inp.type = 'ATTRIBUTE'
+        inp.attribute_name = attribute_name
+    else:
+        mod[f'{socket}_use_attribute'] = 1
+        mod[f'{socket}_attribute_name'] = attribute_name
+
+
+def mod_input_set_value(mod, socket, value):
+    if hasattr(mod, 'properties'):
+        getattr(mod.properties.inputs, socket).value = value
+    else:
+        mod[socket] = value
+
+
+def mod_input_get_value(mod, socket):
+    if hasattr(mod, 'properties'):
+        return getattr(mod.properties.inputs, socket).value
+    return mod[socket]
+
+
 def geonode():
     ng = ensure_node_group('CalmTree_nodegroup')
     if 'CalmTree' not in bpy.context.object.modifiers:
@@ -48,8 +79,7 @@ def geonode():
     geo_mod = bpy.context.object.modifiers['CalmTree']
     if not geo_mod.node_group:
         geo_mod.node_group = ng
-    geo_mod.properties.inputs.Socket_1.type = 'ATTRIBUTE'
-    geo_mod.properties.inputs.Socket_1.attribute_name = "leaves"
+    mod_input_set_attribute(geo_mod, 'Socket_1', "leaves")
 
 
 class CALMTREE_OT_new(bpy.types.Operator):
@@ -294,8 +324,7 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
         geo_mod = bpy.context.object.modifiers['CalmTree']
         if not geo_mod.node_group:
             geo_mod.node_group = ng
-        geo_mod.properties.inputs.Socket_1.type = 'ATTRIBUTE'
-        geo_mod.properties.inputs.Socket_1.attribute_name = "leaves"
+        mod_input_set_attribute(geo_mod, 'Socket_1', "leaves")
         tps.treename = context.object.name
 
         context.object["CalmTreeConfig"] = saveconfig()
@@ -403,7 +432,7 @@ class CALMTREE_OT_leaf(bpy.types.Operator):
         if 'CalmTree' not in [m.name for m in treeob.modifiers]:
             geonode()
 
-        treeob.modifiers["CalmTree"].properties.inputs.Socket_2.value = bpy.data.objects[leafname]
+        mod_input_set_value(treeob.modifiers["CalmTree"], 'Socket_2', bpy.data.objects[leafname])
         bpy.ops.object.select_all(action='DESELECT')
         treeob.select_set(True)
         bpy.context.view_layer.objects.active = treeob
@@ -446,7 +475,7 @@ class CALMTREE_OT_mat(bpy.types.Operator):
                'tuliptree': (0.16826941072940826, 0.3049874007701874, 0.03433980047702789, 1.0),
                'willow': (0.27049776911735535, 0.45641112327575684, 0.014443845488131046, 1.0)}
 
-        leafob = treeob.modifiers["CalmTree"].properties.inputs.Socket_2.value
+        leafob = mod_input_get_value(treeob.modifiers["CalmTree"], 'Socket_2')
         leafname = leafob.name
 
         if leafname not in [m.name for m in bpy.data.materials]:

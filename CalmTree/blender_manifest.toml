@@ -19,6 +19,7 @@ license = [
 
 [build]
 paths_exclude_pattern = [
+  "dev/",
   "__pycache__/",
   ".git/",
 ]
