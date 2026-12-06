@@ -1,20 +1,9 @@
 import bpy
 import bmesh
 import os
-from .geogroup import *
+from .assetlib import ensure_node_group, ensure_material
 from .algorithm import *
-from .leafmat import *
-from .barkmat import *
-
-
-def checkedit(context):
-    config = context.object["CalmTreeConfig"]
-    for i in config.split(','):
-        if 'edit' in i:
-            if 'True' in i:
-                return True
-            if 'False' in i:
-                return False
+from .leafmat import leaf_node_group
 
 
 def parameters():
@@ -53,9 +42,7 @@ def saveconfig():
 
 
 def geonode():
-    if 'CalmTree_nodegroup' not in bpy.data.node_groups:
-        CalmTree_nodegroup_exec()
-    ng = bpy.data.node_groups['CalmTree_nodegroup']
+    ng = ensure_node_group('CalmTree_nodegroup')
     if 'CalmTree' not in bpy.context.object.modifiers:
         bpy.context.object.modifiers.new(name='CalmTree', type='NODES')
     geo_mod = bpy.context.object.modifiers['CalmTree']
@@ -301,9 +288,7 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
             v_group.add(selection, 1.0, 'ADD')
 
         # adding geometry nodes for leaves
-        if 'CalmTree_nodegroup' not in bpy.data.node_groups:
-            CalmTree_nodegroup_exec()
-        ng = bpy.data.node_groups['CalmTree_nodegroup']
+        ng = ensure_node_group('CalmTree_nodegroup')
         if 'CalmTree' not in bpy.context.object.modifiers:
             bpy.context.object.modifiers.new(name='CalmTree', type='NODES')
         geo_mod = bpy.context.object.modifiers['CalmTree']
@@ -440,7 +425,7 @@ class CALMTREE_OT_mat(bpy.types.Operator):
             return {'FINISHED'}
         treeob = bpy.context.object
 
-        barkmat = calmtree_bark_node_group()
+        barkmat = ensure_material("CalmTreeBark")
 
         if treeob.data.materials:
             treeob.data.materials[0] = barkmat

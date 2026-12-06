@@ -18,10 +18,7 @@ license = [
 ]
 
 [build]
-# dev/ holds the editable node-group generator scripts used to rebuild
-# assets/materials.blend (see dev/build_assets.py); not needed at runtime.
 paths_exclude_pattern = [
-  "dev/",
   "__pycache__/",
   ".git/",
 ]

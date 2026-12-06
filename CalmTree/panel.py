@@ -90,18 +90,6 @@ class CALMTREE_PT_createedit(bpy.types.Panel):
         col.operator('object.tree_regrow', text = 'Regrow',icon='SCRIPT')
     
 
-class CALMTREE_PT_createexperimental(CALMTREE_PT_createparent, bpy.types.Panel):
-    """Creates a Panel for tree creation"""
-    bl_label = "Experimental"
-    bl_parent_id = "CALMTREE_PT_createmain"
-    bl_options = {"DEFAULT_CLOSED"}
-
-    def draw(self,context):
-        layout = self.layout
-        wm = context.window_manager
-        col = layout.column(align=True)
-        
-
 class CALMTREE_PT_createadvanced(CALMTREE_PT_createparent, bpy.types.Panel):
     """Creates a Panel for tree creation"""
     bl_label = "Advanced"
