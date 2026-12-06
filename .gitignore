@@ -5,3 +5,5 @@ help.py
 Text.py
 *.txt
 /assets_temporary
+.venv/
+.vscode/

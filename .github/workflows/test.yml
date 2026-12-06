@@ -1,0 +1,40 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        blender_version: ["4.2.0", "5.3.0"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Blender download
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-${{ matrix.blender_version }}-linux-x64
+
+      - name: Download Blender
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          major_minor=$(echo "${{ matrix.blender_version }}" | cut -d. -f1,2)
+          url="https://download.blender.org/release/Blender${major_minor}/blender-${{ matrix.blender_version }}-linux-x64.tar.xz"
+          curl -fL "$url" -o blender.tar.xz
+          mkdir blender
+          tar -xf blender.tar.xz -C blender --strip-components=1
+
+      - name: Build extension
+        run: ./blender/blender -b --command extension build --source-dir CalmTree --output-dir /tmp
+
+      - name: Install extension
+        run: ./blender/blender -b --command extension install-file --repo user_default --enable /tmp/calmtree-*.zip
+
+      - name: Run smoke test
+        run: ./blender/blender -b --python-exit-code 1 --python tests/smoke_test.py
