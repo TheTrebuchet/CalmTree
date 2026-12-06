@@ -55,7 +55,7 @@ class CALMTREE_PG_props(bpy.types.PropertyGroup):
                 ('oak','Oak','Oak leaf'),
                 ('redalder','Red Alder','Red Alder leaf'),
                 ('sycamore','Sycamore','Sycamore leaf'),
-                ('tulip','Tulip Tree','Tulip leaf'),
+                ('tuliptree','Tulip Tree','Tulip leaf'),
                 ('willow','Willow','Willow leaf'),
                 ('custom','Custom','Custom object'))),
         default='basic',
@@ -323,7 +323,7 @@ class CALMTREE_PG_props(bpy.types.PropertyGroup):
     )
     flare_amount: bpy.props.FloatProperty(
         name='Trunk Flare',
-        description='Defines each branch\s profile. It can widen up the base or make it a perfect cone',
+        description="Defines each branch's profile. It can widen up the base or make it a perfect cone",
         default=1.0,
         min=0.01,
         max=1,

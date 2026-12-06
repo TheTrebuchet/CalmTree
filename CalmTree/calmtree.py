@@ -39,13 +39,16 @@ def parameters():
     return m_p, br_p, bn_p, bd_p, r_p, t_p, e_p
 
 
+def tps_props(tps):
+    excluded = ['rna_type', 'name', 'sync']
+    return [p for p in tps.bl_rna.properties.keys() if not any(x in p for x in excluded)]
+
+
 def saveconfig():
     tps = bpy.data.window_managers["WinMan"].calmtree_props
     config = ''
-    excluded = ['__', 'rna', 'sync']
-    for new in dir(tps):
-        if not any(x in new for x in excluded):
-            config += new + '=' + str(getattr(tps, new)) + ','
+    for new in tps_props(tps):
+        config += new + '=' + str(getattr(tps, new)) + ','
     return config
 
 
@@ -58,9 +61,8 @@ def geonode():
     geo_mod = bpy.context.object.modifiers['CalmTree']
     if not geo_mod.node_group:
         geo_mod.node_group = ng
-    bpy.ops.object.geometry_nodes_input_attribute_toggle(
-        prop_path="[\"Input_1_use_attribute\"]", modifier_name="CalmTree")
-    bpy.context.object.modifiers["CalmTree"]["Input_1_attribute_name"] = "leaves"
+    geo_mod.properties.inputs.Socket_1.type = 'ATTRIBUTE'
+    geo_mod.properties.inputs.Socket_1.attribute_name = "leaves"
 
 
 class CALMTREE_OT_new(bpy.types.Operator):
@@ -307,9 +309,8 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
         geo_mod = bpy.context.object.modifiers['CalmTree']
         if not geo_mod.node_group:
             geo_mod.node_group = ng
-        bpy.ops.object.geometry_nodes_input_attribute_toggle(
-            prop_path="[\"Input_1_use_attribute\"]", modifier_name="CalmTree")
-        bpy.context.object.modifiers["CalmTree"]["Input_1_attribute_name"] = "leaves"
+        geo_mod.properties.inputs.Socket_1.type = 'ATTRIBUTE'
+        geo_mod.properties.inputs.Socket_1.attribute_name = "leaves"
         tps.treename = context.object.name
 
         context.object["CalmTreeConfig"] = saveconfig()
@@ -337,7 +338,7 @@ class CALMTREE_OT_sync(bpy.types.Operator):
         config = [i.split('=') for i in config.split(',')]
         excluded = ['__', 'rna', 'sync']
         tps.ops_complete = False
-        for old in dir(tps):
+        for old in tps_props(tps):
             if not any(x in old for x in excluded):
                 new = [i for i in config if old in i][0][1]
                 try:
@@ -376,7 +377,7 @@ class CALMTREE_OT_default(bpy.types.Operator):
         tps.treename = context.object.name
         tps.ops_complete = False
         excluded = ['__', 'rna', 'sync']
-        for i in dir(tps):
+        for i in tps_props(tps):
             if not any(x in i for x in excluded):
                 tps.property_unset(i)
         tps.ops_complete = True
@@ -417,7 +418,7 @@ class CALMTREE_OT_leaf(bpy.types.Operator):
         if 'CalmTree' not in [m.name for m in treeob.modifiers]:
             geonode()
 
-        treeob.modifiers["CalmTree"]["Input_2"] = bpy.data.objects[leafname]
+        treeob.modifiers["CalmTree"].properties.inputs.Socket_2.value = bpy.data.objects[leafname]
         bpy.ops.object.select_all(action='DESELECT')
         treeob.select_set(True)
         bpy.context.view_layer.objects.active = treeob
@@ -439,15 +440,7 @@ class CALMTREE_OT_mat(bpy.types.Operator):
             return {'FINISHED'}
         treeob = bpy.context.object
 
-        if 'barknode' not in [n.name for n in bpy.data.node_groups]:
-            barkgroup_node_group()
-
-        if 'CalmTreeBark' not in [m.name for m in bpy.data.materials]:
-            barkmat = bpy.data.materials.new('CalmTreeBark')
-            barkmat.use_nodes = True
-            calmtree_bark_node_group(barkmat)
-        else:
-            barkmat = bpy.data.materials["CalmTreeBark"]
+        barkmat = calmtree_bark_node_group()
 
         if treeob.data.materials:
             treeob.data.materials[0] = barkmat
@@ -457,7 +450,8 @@ class CALMTREE_OT_mat(bpy.types.Operator):
         if 'CalmTree' not in treeob.modifiers:
             return {'FINISHED'}
 
-        rgb = {'basic': (0.1369853913784027, 0.1911628544330597, 0.009205194190144539, 1.0),
+        rgb = {'plane': (0.1369853913784027, 0.1911628544330597, 0.009205194190144539, 1.0),
+               'basic': (0.1369853913784027, 0.1911628544330597, 0.009205194190144539, 1.0),
                'birch': (0.11697068810462952, 0.2422812283039093, 0.0024282161612063646, 1.0),
                'elm': (0.12477181106805801, 0.27049776911735535, 0.16202937066555023, 1.0),
                'magnolia': (0.03954625129699707, 0.1499597728252411, 0.0, 1.0),
@@ -467,16 +461,11 @@ class CALMTREE_OT_mat(bpy.types.Operator):
                'tuliptree': (0.16826941072940826, 0.3049874007701874, 0.03433980047702789, 1.0),
                'willow': (0.27049776911735535, 0.45641112327575684, 0.014443845488131046, 1.0)}
 
-        if 'leafnode' not in [n.name for n in bpy.data.node_groups]:
-            leafnode_node_group()
-
-        leafob = treeob.modifiers["CalmTree"]["Input_2"]
+        leafob = treeob.modifiers["CalmTree"].properties.inputs.Socket_2.value
         leafname = leafob.name
 
         if leafname not in [m.name for m in bpy.data.materials]:
-            mat = bpy.data.materials.new(leafname)
-            mat.use_nodes = True
-            leaf_node_group(mat, rgb[leafname])
+            mat = leaf_node_group(leafname, rgb[leafname])
         else:
             mat = bpy.data.materials[leafname]
 

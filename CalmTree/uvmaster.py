@@ -10,7 +10,7 @@ class CALMTREE_OT_uv(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
     def execute(self, context):
         def newco(pt,start,end):
-            dang = lambda pt1,pt2: acos((pt2[1]-pt1[1])/(pt2-pt1).length)
+            dang = lambda pt1,pt2: acos(max(-1.0, min(1.0, (pt2[1]-pt1[1])/(pt2-pt1).length)))
             alpha = dang(start, end)
             mat_rot = mathutils.Matrix.Rotation(alpha, 2)
             return mat_rot@pt

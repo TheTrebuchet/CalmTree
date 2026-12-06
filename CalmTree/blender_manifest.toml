@@ -1,0 +1,27 @@
+schema_version = "1.0.0"
+
+id = "calmtree"
+version = "0.0.7"
+name = "CalmTree"
+tagline = "Procedurally generate complex trees at the cursor location"
+maintainer = "Jan Kulczycki <jan.kulczycki1@gmail.com>"
+type = "add-on"
+
+website = "https://calmtree.notion.site/Welcome-to-CalmTree-docs-3e43e110732a4bba8bd2f54655787226"
+
+tags = ["Add Mesh", "Object", "Material"]
+
+blender_version_min = "4.2.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+[build]
+# dev/ holds the editable node-group generator scripts used to rebuild
+# assets/materials.blend (see dev/build_assets.py); not needed at runtime.
+paths_exclude_pattern = [
+  "dev/",
+  "__pycache__/",
+  ".git/",
+]

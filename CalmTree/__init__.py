@@ -18,17 +18,6 @@ Created by Jan Kulczycki
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
-bl_info = {
-    "name": "CalmTree",
-    "author": "Jan Kulczycki",
-    "version": (0, 0, 7),
-    "blender": (3, 3, 0),
-    "location": "View3D > Sidebar > CalmTree (Create Tab)",
-    "description": "Procedurally generates a tree at cursor location",
-    "doc_url": "https://calmtree.notion.site/Welcome-to-CalmTree-docs-3e43e110732a4bba8bd2f54655787226",
-    "category": "Add Object",
-}
-
 import bpy
 
 from .calmtree import *
