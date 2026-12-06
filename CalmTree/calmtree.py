@@ -3,29 +3,46 @@ import bmesh
 import os
 from .assetlib import ensure_node_group, ensure_material
 from .algorithm import *
+from .generative import *
 from .leafmat import leaf_node_group
 
 
-def parameters():
-    tps = bpy.data.window_managers["WinMan"].calmtree_props
+class global_parameters:
+    def __init__(self):
+        tps = bpy.data.window_managers["WinMan"].calmtree_props
 
-    # temporary parameters
-    def scale_lf1(x, a): return 1/((x+1)**a) - \
-        (x/2)**a  # this one is for trunk flare
-    def scale_lf2(x, a): return (4*x*(1-x)*((1-a**2)**0.5+1)/(2*(a*(2*x-1)+1))
-                                 )**(0.5+0.5*abs(a))  # this one is for branches scale
+        l = tps.Mlength / tps.Mvres
+        self.m_p = [tps.Msides, tps.Mlength, tps.Mradius, tps.Mtipradius, tps.Mscale, l]
+        self.br_p = [
+            tps.branch_levels,
+            tps.branch_minangle,
+            tps.branch_maxangle,
+            tps.branch_height,
+            tps.branch_horizontal,
+            tps.branch_variety,
+            tps.branch_scaling,
+            tps.branch_seed,
+        ]
+        self.bn_p = [tps.branch_number1, tps.branch_number2, tps.branch_number3]
+        self.bd_p = [
+            tps.bends_amount,
+            tps.bends_up,
+            tps.bends_correction,
+            tps.bends_scale,
+            tps.bends_weight / (tps.Mlength),
+            tps.bends_seed,
+        ]
+        self.r_p = [tps.Rperlin_amount, tps.Rperlin_scale, tps.Rperlin_seed]
+        self.e_p = [tps.interp, tps.poisson_type, tps.poisson_qual, tps.leaffactor]
+        self.d_p = [tps.Ythreshold, max(tps.Tthreshold * tps.Mlength, 2 * l), tps.RatioDistribution, tps.RatioLengthDepend, tps.RatioAngleDepend]
+        self.facebool = tps.facebool
 
-    l = tps.Mlength/tps.Mvres
-    m_p = [tps.Msides, tps.Mlength, tps.Mradius, tps.Mtipradius, tps.Mscale, l]
-    br_p = [tps.branch_levels, tps.branch_minangle, tps.branch_maxangle, tps.branch_height,
-            tps.branch_horizontal, tps.branch_variety, tps.branch_scaling, tps.branch_seed]
-    bn_p = [tps.branch_number1, tps.branch_number2, tps.branch_number3]
-    bd_p = [tps.bends_amount, tps.bends_up, tps.bends_correction,
-            tps.bends_scale, tps.bends_weight/(tps.Mlength), tps.bends_seed]
-    t_p = [scale_lf1, tps.flare_amount, scale_lf2, tps.branch_shift]
-    r_p = [tps.Rperlin_amount, tps.Rperlin_scale, tps.Rperlin_seed]
-    e_p = [tps.interp, tps.poisson_type, tps.poisson_qual]
-    return m_p, br_p, bn_p, bd_p, r_p, t_p, e_p
+        self.lim = lambda x: 1 / (x * self.bn_p[0] + (1 - x) * self.bn_p[1])
+
+        fa = tps.flare_amount  # for trunk flare
+        self.scale_f1 = lambda x: 1 - x + fa * (1 - x) ** 10
+        bs = tps.branch_shift  # for branches scale depending on their placement on a tree
+        self.scale_f2 = lambda x: (4*x*(1-x)*((1-bs**2)**0.5+1)/(2*(bs*(2*x-1)+1)))**(0.5+0.5*abs(bs))
 
 
 def tps_props(tps):
@@ -34,6 +51,9 @@ def tps_props(tps):
 
 
 def saveconfig():
+    """
+    saves parameters as string
+    """
     tps = bpy.data.window_managers["WinMan"].calmtree_props
     config = ''
     for new in tps_props(tps):
@@ -84,24 +104,31 @@ def geonode():
 
 class CALMTREE_OT_new(bpy.types.Operator):
     """creates a tree at (0,0,0) according to user panel input"""
-    bl_idname = 'object.tree_create'
-    bl_label = 'Place a tree'
-    bl_options = {'REGISTER', 'UNDO'}
+
+    bl_idname = "object.tree_create"
+    bl_label = "Place a tree"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         tps = context.window_manager.calmtree_props
 
-        m_p, br_p, bn_p, bd_p, r_p, t_p, e_p = parameters()
-        seeds = [br_p[-1], bd_p[-1], r_p[-1]]
-
+        pars = global_parameters()
+        seeds = [pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1]]
         # generates the trunk and lists of lists of branches
+        st_pack = [Vector((0, 0, 0)), Vector((0, 0, pars.m_p[1])), pars.m_p[2], 0]
 
-        # m_p[3]*=m_p[2]
-        st_pack = (Vector((0, 0, 0)), Vector((0, 0, 1))*m_p[1], m_p[2])
-        branchlist = [[branch(st_pack, m_p, bd_p, br_p, r_p, True).generate()]]
-        branchlist = outgrow(branchlist, br_p, bn_p, bd_p, r_p, t_p, e_p)
-        verts, edges, faces, selection, info = toverts(
-            branchlist, tps.facebool, m_p, br_p, t_p, e_p)
+        if tps.engine == 'classic':
+            stbran = branch(st_pack, pars, True)
+            stbran.generate_classic(pars)
+            branchlist = [[stbran]]
+            branchlist = outgrow_classic(branchlist, pars)
+            verts, edges, faces, selection, info = toverts(branchlist, pars)
+        elif tps.engine == 'dynamic':
+            stbran = branch(st_pack, pars, True)
+            stbran.generate_dynamic(pars)
+            branchlist = [stbran]
+            branchlist = outgrow_dynamic(branchlist, pars)
+            verts, edges, faces, selection, info = toverts(branchlist, pars)
 
         # creating the tree
         mesh = bpy.data.meshes.new("tree")
@@ -119,13 +146,11 @@ class CALMTREE_OT_new(bpy.types.Operator):
         # adding vertex group for furthest branches
         if selection:
             v_group = object.vertex_groups.new(name="leaves")
-            v_group.add(selection, 1.0, 'ADD')
-
-        # adding geometry nodes for leaves
+            v_group.add(selection, 1.0, "ADD")
 
         # writing properties
         tps.treename = context.object.name
-        br_p[-1], bd_p[-1], r_p[-1] = seeds
+        pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1] = seeds
         context.object["CalmTreeConfig"] = saveconfig()
         context.object["CalmTreeLog"] = info
 
@@ -142,9 +167,10 @@ class CALMTREE_OT_new(bpy.types.Operator):
 
 class CALMTREE_OT_update(bpy.types.Operator):
     """updates the tree according to user panel input"""
-    bl_idname = 'object.tree_update'
-    bl_label = 'update the tree object'
-    bl_options = {'REGISTER', 'UNDO'}
+
+    bl_idname = "object.tree_update"
+    bl_label = "update the tree object"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         tps = context.window_manager.calmtree_props
@@ -163,34 +189,33 @@ class CALMTREE_OT_update(bpy.types.Operator):
                 {"INFO"}, "I detected multiple viable trunks in the trees children, leave only one")
             return {'FINISHED'}
 
-        branchlist = []
-        m_p, br_p, bn_p, bd_p, r_p, t_p, e_p = parameters()
-        seeds = [br_p[-1], bd_p[-1], r_p[-1]]
+        pars = global_parameters()
+        seeds = [pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1]]
+
+        # generates the trunk and lists of lists of branches
+        st_pack = [Vector((0, 0, 0)), Vector((0, 0, pars.m_p[1])), pars.m_p[2], 0]
 
         if custom_child:
             pre_curve = [Vector(v.co) for v in custom_child[0].data.vertices]
             curve = pre_curve.copy()
             if curve[-1].length < curve[0].length:
                 curve.reverse()
-            # m_p[3]*=m_p[2]
-            branchlist = branchinit(curve, m_p, bd_p, br_p, r_p)
-        else:
-            # m_p[3]*=m_p[2]
-            st_pack = (Vector((0, 0, 0)), Vector((0, 0, 1))*m_p[1], m_p[2])
-            branchlist = [
-                [branch(st_pack, m_p, bd_p, br_p, r_p, True).generate()]]
+            branchlist = branchinit(curve, pars)
+            branchlist = outgrow_classic(branchlist, pars)
+            verts, edges, faces, selection, info = toverts(branchlist, pars)
+        elif tps.engine == 'classic':
+            stbran = branch(st_pack, pars, True)
+            stbran.generate_classic(pars)
+            branchlist = [[stbran]]
+            branchlist = outgrow_classic(branchlist, pars)
+            verts, edges, faces, selection, info = toverts(branchlist, pars)
+        elif tps.engine == 'dynamic':
+            stbran = branch(st_pack, pars, True)
+            stbran.generate_dynamic(pars)
+            branchlist = [stbran]
+            branchlist = outgrow_dynamic(branchlist, pars)
+            verts, edges, faces, selection, info = toverts(branchlist, pars)
 
-        '''
-        # now this is just a temporary trick until blender fixes something
-        if tps.treename != context.object.name:
-            bpy.ops.object.tree_sync()
-            tps.treename = context.object.name
-        '''
-
-        # generates the trunk and lists of lists of branches
-        branchlist = outgrow(branchlist, br_p, bn_p, bd_p, r_p, t_p, e_p)
-        verts, edges, faces, selection, info = toverts(
-            branchlist, tps.facebool, m_p, br_p, t_p, e_p)
         # updating mesh, tree update is a temporary object
         t_mesh = bpy.data.meshes.new('tree update')
         t_mesh.from_pydata(verts, edges, faces)
@@ -208,32 +233,32 @@ class CALMTREE_OT_update(bpy.types.Operator):
         v_group.remove([i for i in range(len(verts))])
         v_group.add(selection, 1.0, 'REPLACE')
 
-        br_p[-1], bd_p[-1], r_p[-1] = seeds
+        pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1] = seeds
         context.object["CalmTreeConfig"] = saveconfig()
         context.object["CalmTreeLog"] = info
-
-        return {'FINISHED'}
+        return {"FINISHED"}
 
 
 class CALMTREE_OT_draw(bpy.types.Operator):
     """let's the user edit the trunk"""
-    bl_idname = 'object.tree_draw'
-    bl_label = 'draw a new trunk'
-    bl_options = {'REGISTER', 'UNDO'}
+
+    bl_idname = "object.tree_draw"
+    bl_label = "draw a new trunk"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         bpy.ops.curve.primitive_bezier_curve_add(
             enter_editmode=True, align='WORLD', location=(0, 0, 0), rotation=(0, math.pi/2, 0))
         bpy.ops.transform.translate(value=(0, 0, 5))
         bpy.ops.transform.resize(value=(3.0, 3.0, 5.0))
-        bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.ops.object.mode_set(mode="OBJECT")
         context.active_object.matrix_world.translation = context.scene.cursor.location
         bpy.ops.object.transform_apply(
             location=False, rotation=True, scale=False)
         context.object["CalmTreeConfig"] = 'to be generated'
         bpy.ops.object.mode_set(mode='EDIT')
 
-        return {'FINISHED'}
+        return {"FINISHED"}
 
 
 class CALMTREE_OT_regrow(bpy.types.Operator):
@@ -277,15 +302,13 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
             [(curve[i+1]-curve[i]).length for i in range(len(curve)-1)])
         tps.Mscale = 1
         tps.Mvres = len(curve)
-        m_p, br_p, bn_p, bd_p, r_p, t_p, e_p = parameters()
-        seeds = [br_p[-1], bd_p[-1], r_p[-1]]
+        pars = global_parameters()
+        seeds = [pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1]]
 
         # generates the trunk and lists of lists of stuff
-        m_p[3] *= m_p[2]
-        branchlist = branchinit(curve, m_p, bd_p, br_p, r_p)
-        branchlist = outgrow(branchlist, br_p, bn_p, bd_p, r_p, t_p, e_p)
-        verts, edges, faces, selection, info = toverts(
-            branchlist, tps.facebool, m_p, br_p, t_p, e_p)
+        branchlist = branchinit(curve, pars)
+        branchlist = outgrow_classic(branchlist, pars)
+        verts, edges, faces, selection, info = toverts(branchlist, pars)
 
         # creating the tree
         mesh = bpy.data.meshes.new("tree")
@@ -310,7 +333,7 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
         curve_obj.data.name = 'trunk curve'+ext
 
         # writing properties
-        br_p[-1], bd_p[-1], r_p[-1] = seeds
+        pars.br_p[-1], pars.bd_p[-1], pars.r_p[-1] = seeds
 
         # adding vertex group for furthest branches
         if selection:
@@ -335,9 +358,10 @@ class CALMTREE_OT_regrow(bpy.types.Operator):
 
 class CALMTREE_OT_sync(bpy.types.Operator):
     """syncs tps property group with custom properties"""
-    bl_idname = 'object.tree_sync'
-    bl_label = 'sync tree object'
-    bl_options = {'REGISTER', 'UNDO'}
+
+    bl_idname = "object.tree_sync"
+    bl_label = "sync tree object"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         try:
@@ -377,14 +401,15 @@ class CALMTREE_OT_sync(bpy.types.Operator):
                     setattr(tps, old, new)
         tps.ops_complete = True
 
-        return {'FINISHED'}
+        return {"FINISHED"}
 
 
 class CALMTREE_OT_default(bpy.types.Operator):
     """returns all values to default"""
-    bl_idname = 'object.tree_default'
-    bl_label = 'return to defaults'
-    bl_options = {'REGISTER', 'UNDO'}
+
+    bl_idname = "object.tree_default"
+    bl_label = "return to defaults"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         tps = bpy.data.window_managers["WinMan"].calmtree_props
@@ -396,7 +421,7 @@ class CALMTREE_OT_default(bpy.types.Operator):
                 tps.property_unset(i)
         tps.ops_complete = True
         bpy.ops.object.tree_update()
-        return {'FINISHED'}
+        return {"FINISHED"}
 
 
 class CALMTREE_OT_leaf(bpy.types.Operator):
@@ -413,7 +438,7 @@ class CALMTREE_OT_leaf(bpy.types.Operator):
         colname = "CalmTreeLeaves"
         leafname = tps.leafchoice
 
-        bpy.ops.object.select_all(action='DESELECT')
+        bpy.ops.object.select_all(action="DESELECT")
         if colname not in [i.name for i in bpy.data.collections]:
             col = bpy.data.collections.new(colname)
             bpy.context.scene.collection.children.link(col)
@@ -488,7 +513,7 @@ class CALMTREE_OT_mat(bpy.types.Operator):
         else:
             leafob.data.materials.append(mat)
 
-        bpy.ops.object.select_all(action='DESELECT')
+        bpy.ops.object.select_all(action="DESELECT")
         treeob.select_set(True)
         bpy.context.view_layer.objects.active = treeob
 

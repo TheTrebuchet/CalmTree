@@ -11,7 +11,7 @@ def leaf_update(self,context):
         bpy.ops.object.tree_leaf()
         if tps.matbool:
             bpy.ops.object.tree_mat()
-    if 'CalmTree' in context.object.modifiers:
+    if context.object and 'CalmTree' in context.object.modifiers:
         if context.object.modifiers["CalmTree"].show_viewport == True:
             context.object.modifiers["CalmTree"].show_viewport = False
             context.object.modifiers["CalmTree"].show_viewport = True
@@ -25,6 +25,14 @@ def mat_update(self,context):
 class CALMTREE_PG_props(bpy.types.PropertyGroup):
     ops_complete: bpy.props.BoolProperty(
         default=True,
+    )
+    engine: bpy.props.EnumProperty(
+        name='Engine',
+        description='Main tree generation Engine',
+        items=((('classic', 'Classic', 'Good for simple trees'),
+               ('dynamic', 'Dynamic', 'Good for complex trees with splits, like bonsai'))),
+        default='dynamic',
+        update=leaf_update
     )
     facebool: bpy.props.BoolProperty(
         name='Faces',
@@ -87,6 +95,54 @@ class CALMTREE_PG_props(bpy.types.PropertyGroup):
         default=4,
         min=1,
         max=20,
+        update=tree_update
+    )
+    leaffactor: bpy.props.FloatProperty(
+        name='Foliage',
+        description='Distance from the peak to the bottom of branch that has foliage (for each branch individually)',
+        default=0.1,
+        min=0.0,
+        max=1,
+        update=tree_update
+    )
+    Ythreshold: bpy.props.FloatProperty(
+        name='Split limit',
+        description='Ratio of radii on branch split that permits geometry change',
+        default=0.7,
+        min=0.0,
+        max=1,
+        update=tree_update
+    )
+    Tthreshold: bpy.props.FloatProperty(
+        name='Branch Termination',
+        description='Part of the tree after which no new branches occur',
+        default=0.1,
+        min=0.0,
+        max=1,
+        update=tree_update
+    )
+    RatioDistribution: bpy.props.FloatProperty(
+        name='Ratio distribution',
+        description='Increases amount of splits compared to small branches',
+        default=0.5,
+        min=0.0,
+        max=1,
+        update=tree_update
+    )
+    RatioLengthDepend: bpy.props.FloatProperty(
+        name='Ratio-Lenght dependence',
+        description='Influence of ratio on branch length, 1 means complete dependence',
+        default=0.5,
+        min=0.0,
+        max=1,
+        update=tree_update
+    )
+    RatioAngleDepend: bpy.props.FloatProperty(
+        name='Ratio-Angle dependence',
+        description='Influence of ratio on branch length, 1 means complete dependence',
+        default=0.5,
+        min=0.0,
+        max=1,
         update=tree_update
     )
     Msides: bpy.props.IntProperty(

@@ -28,6 +28,12 @@ run(bpy.ops.object.tree_sync)
 run(bpy.ops.object.tree_leaf)
 run(bpy.ops.object.tree_mat)
 run(bpy.ops.object.tree_uv)
+
+# tree_regrow expects the active object to be a hand-drawn bezier curve
+# (as tree_draw creates), not the tree mesh itself - regrowing straight
+# from the generated mesh feeds thousands of points into the branch
+# algorithm instead of the handful a real curve would have.
+run(bpy.ops.object.tree_draw)
 run(bpy.ops.object.tree_regrow)
 run(bpy.ops.object.tree_default)
 
